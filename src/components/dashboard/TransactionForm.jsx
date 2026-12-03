@@ -69,7 +69,7 @@ export function TransactionForm({ onAddTransaction, submitting }) {
   return (
     <section
       aria-labelledby="new-transaction-title"
-      className="surface-card rounded-2xl p-5 sm:p-6"
+      className="surface-card overflow-hidden rounded-2xl p-5 sm:p-6"
     >
       <h2
         id="new-transaction-title"
@@ -124,7 +124,7 @@ export function TransactionForm({ onAddTransaction, submitting }) {
             required
             value={dateISO}
             onChange={(e) => setDateISO(e.target.value)}
-            className="surface-input h-11 w-full rounded-xl px-3.5 text-sm font-medium text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none dark:text-slate-100"
+            className="surface-input box-border block h-11 w-full min-w-0 max-w-full rounded-xl px-3.5 text-sm font-medium text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none dark:text-slate-100"
           />
 
           <div

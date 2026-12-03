@@ -76,7 +76,7 @@ export function ResetPasswordScreen({
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-6 sm:py-10">
+    <div className="safe-area-screen relative flex min-h-dvh flex-col items-center justify-center px-4 sm:py-10">
       <div className="relative z-10 w-full max-w-md space-y-3">
         {/* Barra superior en flujo normal (nunca se superpone en móvil) */}
         <div className="flex items-center justify-end gap-2">

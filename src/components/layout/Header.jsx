@@ -54,8 +54,8 @@ export function Header({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-[#f4f7f5]/90 backdrop-blur-md dark:border-[#1d2b24] dark:bg-[#090d0b]/90">
-      <div className="mx-auto max-w-6xl px-4 py-3.5 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-[#f4f7f5]/95 backdrop-blur-md dark:border-[#1d2b24] dark:bg-[#090d0b]/95">
+      <div className="safe-area-top mx-auto max-w-6xl px-4 pb-3.5 sm:px-6">
         {/* Fila superior: Marca + Saludo + Correo */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">

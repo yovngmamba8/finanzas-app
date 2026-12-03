@@ -34,7 +34,7 @@ export function OnboardingName({
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-6 sm:py-10">
+    <div className="safe-area-screen relative flex min-h-dvh flex-col items-center justify-center px-4 sm:py-10">
       <div className="w-full max-w-md space-y-3">
         <div className="flex items-center justify-end gap-2">
           <button

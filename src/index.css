@@ -61,6 +61,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+.safe-area-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.875rem);
+}
+
+.safe-area-screen {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1.5rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+}
+
+/* Fix Safari iOS overflow en inputs nativos de fecha */
+input[type='date'] {
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .surface-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);

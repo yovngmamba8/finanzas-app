@@ -212,7 +212,7 @@ export function AuthScreen({
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-6 sm:py-10">
+    <div className="safe-area-screen relative flex min-h-dvh flex-col items-center justify-center px-4 sm:py-10">
       {/* Glow ambiental sutil en dark mode */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/15" />
