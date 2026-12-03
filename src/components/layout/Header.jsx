@@ -4,6 +4,7 @@ import {
   Check,
   Download,
   LogOut,
+  MonitorDown,
   Moon,
   Pencil,
   Smartphone,
@@ -24,7 +25,8 @@ export function Header({
   onToggleTheme,
   onSignOut,
   canShowInstall,
-  canInstallAndroid,
+  canDirectInstall,
+  platform,
   onInstallApp,
 }) {
   const [editingName, setEditingName] = useState(false)
@@ -60,11 +62,11 @@ export function Header({
             <div className="flex items-center gap-2.5">
               <img
                 src="/logo.png"
-                alt="Logo Finanzas Personales"
+                alt="Logo FinanceApp"
                 className="h-9 w-9 shrink-0 rounded-lg object-cover shadow-xs ring-1 ring-emerald-500/25"
               />
               <h1 className="truncate text-lg font-bold tracking-tight text-emerald-700 dark:text-emerald-400 sm:text-xl">
-                Finanzas Personales
+                FinanceApp
               </h1>
             </div>
 
@@ -134,12 +136,20 @@ export function Header({
               <button
                 type="button"
                 onClick={onInstallApp}
-                title={canInstallAndroid ? 'Instalar app en Android' : 'Cómo instalar en iOS'}
-                aria-label={canInstallAndroid ? 'Instalar app en Android' : 'Cómo instalar en iOS'}
+                title={
+                  canDirectInstall
+                    ? 'Instalar aplicación'
+                    : platform === 'ios'
+                    ? 'Cómo instalar en iPhone / iPad'
+                    : 'Cómo instalar la aplicación'
+                }
+                aria-label="Instalar aplicación"
                 className="surface-card flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-600 transition hover:border-emerald-500/50 hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-emerald-400"
               >
-                {canInstallAndroid ? (
+                {canDirectInstall ? (
                   <Download className="h-4 w-4" />
+                ) : platform === 'desktop' ? (
+                  <MonitorDown className="h-4 w-4" />
                 ) : (
                   <Smartphone className="h-4 w-4" />
                 )}

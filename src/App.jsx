@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AuthScreen } from './components/auth/AuthScreen'
 import { OnboardingName } from './components/auth/OnboardingName'
+import { ResetPasswordScreen } from './components/auth/ResetPasswordScreen'
 import { CategorySummary } from './components/dashboard/CategorySummary'
 import { KpiCards } from './components/dashboard/KpiCards'
 import { TransactionForm } from './components/dashboard/TransactionForm'
 import { TransactionList } from './components/dashboard/TransactionList'
 import { Header } from './components/layout/Header'
 import { InstallPromptBanner } from './components/pwa/InstallPromptBanner'
-import { IosInstallModal } from './components/pwa/IosInstallModal'
+import { InstallGuideModal } from './components/pwa/InstallGuideModal'
 import { Toast } from './components/ui/Toast'
 import { useAuth } from './hooks/useAuth'
 import { usePwaInstall } from './hooks/usePwaInstall'
@@ -21,10 +22,13 @@ export default function App() {
   const {
     user,
     loading: authLoading,
+    isRecoveryMode,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    resendConfirmationEmail,
     resetPassword,
+    updatePassword,
     updateDisplayName,
     signOut,
   } = useAuth()
@@ -112,6 +116,14 @@ export default function App() {
     }
   }
 
+  const handleUpdatePassword = async (newPassword) => {
+    const res = await updatePassword(newPassword)
+    if (!res.error) {
+      showToast('Contraseña actualizada correctamente.')
+    }
+    return res
+  }
+
   if (authLoading) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
@@ -130,17 +142,30 @@ export default function App() {
           onGoogleSignIn={signInWithGoogle}
           onEmailSignIn={signInWithEmail}
           onEmailSignUp={signUpWithEmail}
+          onResendConfirmation={resendConfirmationEmail}
           onResetPassword={resetPassword}
           isDark={isDark}
           onToggleTheme={toggleTheme}
           pwaInstall={pwaInstall}
         />
-        <IosInstallModal
-          open={pwaInstall.iosModalOpen}
-          isSafari={pwaInstall.isIosSafari}
-          onClose={pwaInstall.closeIosModal}
+        <InstallGuideModal
+          open={pwaInstall.guideModalOpen}
+          platform={pwaInstall.platform}
+          isIosSafari={pwaInstall.isIosSafari}
+          onClose={pwaInstall.closeGuideModal}
         />
       </>
+    )
+  }
+
+  if (isRecoveryMode) {
+    return (
+      <ResetPasswordScreen
+        onUpdatePassword={handleUpdatePassword}
+        onSignOut={handleSignOut}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+      />
     )
   }
 
@@ -172,15 +197,16 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onSignOut={handleSignOut}
         canShowInstall={pwaInstall.canShowInstallAction}
-        canInstallAndroid={pwaInstall.canInstallAndroid}
+        canDirectInstall={pwaInstall.canDirectInstall}
+        platform={pwaInstall.platform}
         onInstallApp={handleInstallApp}
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 sm:px-6">
         {pwaInstall.showBanner && (
           <InstallPromptBanner
-            canInstallAndroid={pwaInstall.canInstallAndroid}
-            isIosInstallable={pwaInstall.isIosInstallable}
+            platform={pwaInstall.platform}
+            canDirectInstall={pwaInstall.canDirectInstall}
             onInstall={handleInstallApp}
             onDismiss={pwaInstall.dismissBanner}
           />
@@ -215,10 +241,11 @@ export default function App() {
       </main>
 
       <Toast toast={toast} onClose={() => setToast(null)} />
-      <IosInstallModal
-        open={pwaInstall.iosModalOpen}
-        isSafari={pwaInstall.isIosSafari}
-        onClose={pwaInstall.closeIosModal}
+      <InstallGuideModal
+        open={pwaInstall.guideModalOpen}
+        platform={pwaInstall.platform}
+        isIosSafari={pwaInstall.isIosSafari}
+        onClose={pwaInstall.closeGuideModal}
       />
     </div>
   )

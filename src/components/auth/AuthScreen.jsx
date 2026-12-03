@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -11,8 +12,11 @@ import {
   Lock,
   LogIn,
   Mail,
+  MonitorDown,
   Moon,
+  RefreshCw,
   ShieldCheck,
+  Smartphone,
   Sun,
   UserPlus,
 } from 'lucide-react'
@@ -72,6 +76,7 @@ export function AuthScreen({
   onGoogleSignIn,
   onEmailSignIn,
   onEmailSignUp,
+  onResendConfirmation,
   onResetPassword,
   isDark,
   onToggleTheme,
@@ -87,6 +92,8 @@ export function AuthScreen({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [infoMsg, setInfoMsg] = useState('')
 
@@ -167,7 +174,10 @@ export function AuthScreen({
       if (error) {
         setErrorMsg(error.message || 'No se pudo crear la cuenta.')
       } else if (!data?.session) {
-        setInfoMsg('Cuenta creada. Revisa tu correo para confirmar tu acceso.')
+        setPendingConfirmEmail(email.trim().toLowerCase())
+        setInfoMsg(
+          'Cuenta creada. Revisa tu correo (y la carpeta de Spam) para confirmar tu cuenta antes de ingresar.'
+        )
         setConfirmPassword('')
         setPassword('')
         setMode('login')
@@ -177,43 +187,78 @@ export function AuthScreen({
       if (error) {
         setErrorMsg(error.message || 'No se pudo enviar el correo de recuperación.')
       } else {
-        setInfoMsg('Te enviamos un enlace para restablecer tu contraseña.')
+        setInfoMsg(
+          'Te enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja de entrada y la carpeta de Spam.'
+        )
       }
     }
 
     setSubmitting(false)
   }
 
+  const handleResendConfirmation = async () => {
+    if (!pendingConfirmEmail || !onResendConfirmation) return
+    setResending(true)
+    setErrorMsg('')
+    const { error } = await onResendConfirmation(pendingConfirmEmail)
+    if (error) {
+      setErrorMsg(error.message || 'No se pudo reenviar el correo de confirmación.')
+    } else {
+      setInfoMsg(
+        `Correo de confirmación reenviado a ${pendingConfirmEmail}. Revisa también Spam.`
+      )
+    }
+    setResending(false)
+  }
+
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-6 sm:py-10">
       {/* Glow ambiental sutil en dark mode */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/15" />
       </div>
 
-      {/* Toggle de tema accesible */}
-      <div className="fixed top-4 right-4 z-10">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          className="surface-card flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 shadow-sm transition hover:border-emerald-500/50 hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-300 dark:hover:text-emerald-400"
-        >
-          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </button>
-      </div>
+      <div className="relative z-10 w-full max-w-md space-y-3">
+        {/* Barra superior en flujo normal: nunca se tapa por el recuadro del login en móvil */}
+        <div className="flex items-center justify-end gap-2">
+          {pwaInstall?.canShowInstallAction && (
+            <button
+              type="button"
+              onClick={pwaInstall.triggerInstall}
+              aria-label="Instalar aplicación"
+              className="surface-card inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-emerald-700 shadow-sm transition hover:border-emerald-500/50 hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-emerald-400"
+            >
+              {pwaInstall.canDirectInstall ? (
+                <Download className="h-4 w-4" />
+              ) : pwaInstall.platform === 'desktop' ? (
+                <MonitorDown className="h-4 w-4" />
+              ) : (
+                <Smartphone className="h-4 w-4" />
+              )}
+              <span>Instalar App</span>
+            </button>
+          )}
 
-      <div className="relative z-10 w-full max-w-md space-y-4">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            className="surface-card flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 shadow-sm transition hover:border-emerald-500/50 hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-300 dark:hover:text-emerald-400"
+          >
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+        </div>
+
         <main className="surface-card w-full rounded-3xl p-6 shadow-2xl sm:p-8">
           {/* Marca */}
           <div className="mb-7 flex flex-col items-center text-center">
             <img
               src="/logo.png"
-              alt="Logo Finanzas Personales"
+              alt="Logo FinanceApp"
               className="mb-4 h-20 w-20 rounded-2xl object-cover shadow-lg shadow-emerald-500/15 ring-1 ring-emerald-500/25"
             />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-              Finanzas Personales
+              FinanceApp
             </h1>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
               Accede a tu portal financiero inteligente
@@ -232,9 +277,22 @@ export function AuthScreen({
           {infoMsg && (
             <div
               role="status"
-              className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-800 dark:text-emerald-300"
+              className="mb-4 space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-800 dark:text-emerald-300"
             >
-              {infoMsg}
+              <p>{infoMsg}</p>
+              {pendingConfirmEmail && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={resending}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
+                  <span>
+                    {resending ? 'Reenviando...' : 'Reenviar correo de confirmación'}
+                  </span>
+                </button>
+              )}
             </div>
           )}
 
@@ -506,11 +564,11 @@ export function AuthScreen({
           </div>
         </main>
 
-        {/* Banner de instalación PWA (Android directo / Guía iOS) */}
+        {/* Banner de instalación PWA (Android, iOS y PC) */}
         {pwaInstall?.showBanner && (
           <InstallPromptBanner
-            canInstallAndroid={pwaInstall.canInstallAndroid}
-            isIosInstallable={pwaInstall.isIosInstallable}
+            platform={pwaInstall.platform}
+            canDirectInstall={pwaInstall.canDirectInstall}
             onInstall={pwaInstall.triggerInstall}
             onDismiss={pwaInstall.dismissBanner}
           />

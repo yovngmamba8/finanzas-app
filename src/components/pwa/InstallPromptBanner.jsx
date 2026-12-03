@@ -1,12 +1,26 @@
-import { Download, Smartphone, X } from 'lucide-react'
+import { Download, MonitorDown, Smartphone, X } from 'lucide-react'
 
 export function InstallPromptBanner({
-  canInstallAndroid,
-  isIosInstallable,
+  platform,
+  canDirectInstall,
   onInstall,
   onDismiss,
 }) {
-  if (!canInstallAndroid && !isIosInstallable) return null
+  const subtitle = canDirectInstall
+    ? platform === 'desktop'
+      ? 'Instálala como aplicación en tu computador'
+      : 'Descárgala directo en tu teléfono'
+    : platform === 'ios'
+    ? 'Agrégala a tu pantalla de inicio en iPhone / iPad'
+    : platform === 'android'
+    ? 'Instálala desde el menú de tu navegador Android'
+    : 'Instálala como app de escritorio desde tu navegador'
+
+  const ctaLabel = canDirectInstall
+    ? 'Instalar App'
+    : platform === 'ios'
+    ? 'Cómo instalar'
+    : 'Ver cómo instalar'
 
   return (
     <aside
@@ -16,17 +30,15 @@ export function InstallPromptBanner({
       <div className="flex min-w-0 items-center gap-3">
         <img
           src="/logo.png"
-          alt="Logo Finanzas Personales"
+          alt="Logo FinanceApp"
           className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-emerald-500/25"
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Instala Finanzas Personales
+            Instala FinanceApp
           </p>
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-            {canInstallAndroid
-              ? 'Descárgala directo en tu teléfono Android'
-              : 'Agrégala a tu pantalla de inicio en iOS'}
+            {subtitle}
           </p>
         </div>
       </div>
@@ -37,17 +49,14 @@ export function InstallPromptBanner({
           onClick={onInstall}
           className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-500 px-3 text-xs font-semibold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-emerald-500"
         >
-          {canInstallAndroid ? (
-            <>
-              <Download className="h-3.5 w-3.5" />
-              <span>Instalar</span>
-            </>
+          {canDirectInstall ? (
+            <Download className="h-3.5 w-3.5" />
+          ) : platform === 'desktop' ? (
+            <MonitorDown className="h-3.5 w-3.5" />
           ) : (
-            <>
-              <Smartphone className="h-3.5 w-3.5" />
-              <span>Cómo instalar</span>
-            </>
+            <Smartphone className="h-3.5 w-3.5" />
           )}
+          <span>{ctaLabel}</span>
         </button>
 
         {onDismiss && (

@@ -34,31 +34,32 @@ export function OnboardingName({
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <div className="fixed top-4 right-4 z-10 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          className="surface-card flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-300 dark:hover:text-emerald-400"
-        >
-          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </button>
-        <button
-          type="button"
-          onClick={onSignOut}
-          aria-label="Cerrar sesión"
-          className="surface-card flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 transition hover:border-rose-500/50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-300 dark:hover:text-rose-400"
-        >
-          <LogOut className="h-5 w-5" />
-        </button>
-      </div>
+    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-6 sm:py-10">
+      <div className="w-full max-w-md space-y-3">
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            className="surface-card flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-300 dark:hover:text-emerald-400"
+          >
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            aria-label="Cerrar sesión"
+            className="surface-card flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition hover:border-rose-500/50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-300 dark:hover:text-rose-400"
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
+        </div>
 
-      <main className="surface-card w-full max-w-md rounded-3xl p-6 shadow-2xl sm:p-8">
+        <main className="surface-card w-full rounded-3xl p-6 shadow-2xl sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <img
             src="/logo.png"
-            alt="Logo Finanzas Personales"
+            alt="Logo FinanceApp"
             className="mb-4 h-20 w-20 rounded-2xl object-cover shadow-lg shadow-emerald-500/15 ring-1 ring-emerald-500/25"
           />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
@@ -121,7 +122,8 @@ export function OnboardingName({
             )}
           </button>
         </form>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 export function useAuth() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -22,8 +23,13 @@ export function useAuth() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true)
+      } else if (event === 'SIGNED_OUT') {
+        setIsRecoveryMode(false)
+      }
       setSession(nextSession ?? null)
       setLoading(false)
     })
@@ -39,6 +45,9 @@ export function useAuth() {
       provider: 'google',
       options: {
         redirectTo: window.location.origin,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     })
     return { error }
@@ -46,7 +55,7 @@ export function useAuth() {
 
   const signInWithEmail = useCallback(async (email, password) => {
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
     })
     return { data, error }
@@ -54,7 +63,7 @@ export function useAuth() {
 
   const signUpWithEmail = useCallback(async (email, password) => {
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
       options: {
         emailRedirectTo: window.location.origin,
@@ -63,10 +72,37 @@ export function useAuth() {
     return { data, error }
   }, [])
 
-  const resetPassword = useCallback(async (email) => {
-    const { data, error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin,
+  const resendConfirmationEmail = useCallback(async (email) => {
+    const { data, error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo: window.location.origin,
+      },
     })
+    return { data, error }
+  }, [])
+
+  const resetPassword = useCallback(async (email) => {
+    const { data, error } = await supabase.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      {
+        redirectTo: window.location.origin,
+      }
+    )
+    return { data, error }
+  }, [])
+
+  const updatePassword = useCallback(async (newPassword) => {
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
+    })
+    if (!error) {
+      setIsRecoveryMode(false)
+      if (data?.user) {
+        setSession((prev) => (prev ? { ...prev, user: data.user } : prev))
+      }
+    }
     return { data, error }
   }, [])
 
@@ -85,6 +121,7 @@ export function useAuth() {
     const { error } = await supabase.auth.signOut()
     if (!error) {
       setSession(null)
+      setIsRecoveryMode(false)
     }
     return { error }
   }, [])
@@ -93,10 +130,13 @@ export function useAuth() {
     session,
     user: session?.user ?? null,
     loading,
+    isRecoveryMode,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    resendConfirmationEmail,
     resetPassword,
+    updatePassword,
     updateDisplayName,
     signOut,
   }

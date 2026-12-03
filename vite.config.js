@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['logo.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Finanzas Personales',
-        short_name: 'Finanzas',
+        name: 'FinanceApp',
+        short_name: 'FinanceApp',
         description: 'PWA móvil-first para el control inteligente de tus finanzas personales.',
         lang: 'es-CL',
         start_url: '/',
@@ -45,6 +45,11 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
+      },
+      devOptions: {
+        enabled: true,
       },
     }),
   ],

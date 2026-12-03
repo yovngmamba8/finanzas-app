@@ -10,21 +10,35 @@ function detectStandalone() {
   )
 }
 
-function detectIos() {
-  if (typeof navigator === 'undefined') return { isIos: false, isSafari: false }
+function detectPlatform() {
+  if (typeof navigator === 'undefined') {
+    return { platform: 'desktop', isIosSafari: false }
+  }
   const ua = navigator.userAgent || ''
-  const isIosDevice =
+  const isIos =
     /iphone|ipad|ipod/i.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  const isSafari =
-    isIosDevice && /safari/i.test(ua) && !/crios|fxios|edgios|opios|fban|fbav|instagram/i.test(ua)
-  return { isIos: isIosDevice, isSafari }
+
+  if (isIos) {
+    const isIosSafari =
+      /safari/i.test(ua) &&
+      !/crios|fxios|edgios|opios|fban|fbav|instagram/i.test(ua)
+    return { platform: 'ios', isIosSafari }
+  }
+
+  if (/android/i.test(ua)) {
+    return { platform: 'android', isIosSafari: false }
+  }
+
+  return { platform: 'desktop', isIosSafari: false }
 }
 
 export function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState(null)
+  const [deferredPrompt, setDeferredPrompt] = useState(() =>
+    typeof window !== 'undefined' ? window.__deferredPwaPrompt ?? null : null
+  )
   const [isInstalled, setIsInstalled] = useState(() => detectStandalone())
-  const [iosModalOpen, setIosModalOpen] = useState(false)
+  const [guideModalOpen, setGuideModalOpen] = useState(false)
   const [bannerDismissed, setBannerDismissed] = useState(() => {
     try {
       return window.localStorage.getItem(DISMISS_KEY) === 'true'
@@ -33,17 +47,26 @@ export function usePwaInstall() {
     }
   })
 
-  const { isIos, isSafari } = detectIos()
+  const { platform, isIosSafari } = detectPlatform()
 
   useEffect(() => {
+    const syncEarlyPrompt = () => {
+      if (window.__deferredPwaPrompt) {
+        setDeferredPrompt(window.__deferredPwaPrompt)
+      }
+    }
+
     const handleBeforeInstall = (event) => {
       event.preventDefault()
+      window.__deferredPwaPrompt = event
       setDeferredPrompt(event)
     }
 
     const handleInstalled = () => {
-      setIsInstalled(true)
+      window.__deferredPwaPrompt = null
       setDeferredPrompt(null)
+      setIsInstalled(true)
+      setGuideModalOpen(false)
     }
 
     const mq = window.matchMedia('(display-mode: standalone)')
@@ -51,40 +74,44 @@ export function usePwaInstall() {
       if (e.matches) setIsInstalled(true)
     }
 
+    syncEarlyPrompt()
+    window.addEventListener('pwa-prompt-ready', syncEarlyPrompt)
     window.addEventListener('beforeinstallprompt', handleBeforeInstall)
     window.addEventListener('appinstalled', handleInstalled)
     mq.addEventListener('change', handleDisplayMode)
 
     return () => {
+      window.removeEventListener('pwa-prompt-ready', syncEarlyPrompt)
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
       window.removeEventListener('appinstalled', handleInstalled)
       mq.removeEventListener('change', handleDisplayMode)
     }
   }, [])
 
-  const canInstallAndroid = !isInstalled && Boolean(deferredPrompt)
-  const isIosInstallable = !isInstalled && isIos
-  const canShowInstallAction = canInstallAndroid || isIosInstallable
+  const canDirectInstall = !isInstalled && Boolean(deferredPrompt)
+  const canShowInstallAction = !isInstalled
   const showBanner = canShowInstallAction && !bannerDismissed
 
   const triggerInstall = useCallback(async () => {
-    if (canInstallAndroid && deferredPrompt) {
-      deferredPrompt.prompt()
-      const { outcome } = await deferredPrompt.userChoice
+    const promptEvent = deferredPrompt || window.__deferredPwaPrompt
+    if (!isInstalled && promptEvent) {
+      promptEvent.prompt()
+      const { outcome } = await promptEvent.userChoice
       if (outcome === 'accepted') {
+        window.__deferredPwaPrompt = null
         setDeferredPrompt(null)
         return { outcome: 'accepted' }
       }
       return { outcome: 'dismissed' }
     }
 
-    if (isIosInstallable) {
-      setIosModalOpen(true)
-      return { outcome: 'ios-guide' }
+    if (!isInstalled) {
+      setGuideModalOpen(true)
+      return { outcome: 'guide' }
     }
 
-    return { outcome: 'unavailable' }
-  }, [canInstallAndroid, deferredPrompt, isIosInstallable])
+    return { outcome: 'installed' }
+  }, [deferredPrompt, isInstalled])
 
   const dismissBanner = useCallback(() => {
     setBannerDismissed(true)
@@ -96,15 +123,15 @@ export function usePwaInstall() {
   }, [])
 
   return {
+    platform,
+    isIosSafari,
     isInstalled,
-    canInstallAndroid,
-    isIosInstallable,
-    isIosSafari: isSafari,
+    canDirectInstall,
     canShowInstallAction,
     showBanner,
-    iosModalOpen,
-    openIosModal: () => setIosModalOpen(true),
-    closeIosModal: () => setIosModalOpen(false),
+    guideModalOpen,
+    openGuideModal: () => setGuideModalOpen(true),
+    closeGuideModal: () => setGuideModalOpen(false),
     triggerInstall,
     dismissBanner,
   }
