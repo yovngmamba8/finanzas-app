@@ -7,13 +7,17 @@ import { KpiCards } from './components/dashboard/KpiCards'
 import { TransactionForm } from './components/dashboard/TransactionForm'
 import { TransactionList } from './components/dashboard/TransactionList'
 import { Header } from './components/layout/Header'
+import { InstallPromptBanner } from './components/pwa/InstallPromptBanner'
+import { IosInstallModal } from './components/pwa/IosInstallModal'
 import { Toast } from './components/ui/Toast'
 import { useAuth } from './hooks/useAuth'
+import { usePwaInstall } from './hooks/usePwaInstall'
 import { useTheme } from './hooks/useTheme'
 import { useTransactions } from './hooks/useTransactions'
 
 export default function App() {
   const { isDark, toggleTheme } = useTheme()
+  const pwaInstall = usePwaInstall()
   const {
     user,
     loading: authLoading,
@@ -101,6 +105,13 @@ export default function App() {
     }
   }
 
+  const handleInstallApp = async () => {
+    const res = await pwaInstall.triggerInstall()
+    if (res.outcome === 'accepted') {
+      showToast('¡App instalada correctamente en tu dispositivo!')
+    }
+  }
+
   if (authLoading) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
@@ -114,14 +125,22 @@ export default function App() {
 
   if (!user) {
     return (
-      <AuthScreen
-        onGoogleSignIn={signInWithGoogle}
-        onEmailSignIn={signInWithEmail}
-        onEmailSignUp={signUpWithEmail}
-        onResetPassword={resetPassword}
-        isDark={isDark}
-        onToggleTheme={toggleTheme}
-      />
+      <>
+        <AuthScreen
+          onGoogleSignIn={signInWithGoogle}
+          onEmailSignIn={signInWithEmail}
+          onEmailSignUp={signUpWithEmail}
+          onResetPassword={resetPassword}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          pwaInstall={pwaInstall}
+        />
+        <IosInstallModal
+          open={pwaInstall.iosModalOpen}
+          isSafari={pwaInstall.isIosSafari}
+          onClose={pwaInstall.closeIosModal}
+        />
+      </>
     )
   }
 
@@ -152,9 +171,21 @@ export default function App() {
         isDark={isDark}
         onToggleTheme={toggleTheme}
         onSignOut={handleSignOut}
+        canShowInstall={pwaInstall.canShowInstallAction}
+        canInstallAndroid={pwaInstall.canInstallAndroid}
+        onInstallApp={handleInstallApp}
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-5 sm:px-6">
+        {pwaInstall.showBanner && (
+          <InstallPromptBanner
+            canInstallAndroid={pwaInstall.canInstallAndroid}
+            isIosInstallable={pwaInstall.isIosInstallable}
+            onInstall={handleInstallApp}
+            onDismiss={pwaInstall.dismissBanner}
+          />
+        )}
+
         <KpiCards kpis={kpis} selectedMonth={selectedMonth} loading={txLoading} />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
@@ -184,6 +215,11 @@ export default function App() {
       </main>
 
       <Toast toast={toast} onClose={() => setToast(null)} />
+      <IosInstallModal
+        open={pwaInstall.iosModalOpen}
+        isSafari={pwaInstall.isIosSafari}
+        onClose={pwaInstall.closeIosModal}
+      />
     </div>
   )
 }

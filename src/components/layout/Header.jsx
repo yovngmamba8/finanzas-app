@@ -2,9 +2,11 @@ import { useState } from 'react'
 import {
   Calendar,
   Check,
+  Download,
   LogOut,
   Moon,
   Pencil,
+  Smartphone,
   Sun,
   X,
 } from 'lucide-react'
@@ -21,6 +23,9 @@ export function Header({
   isDark,
   onToggleTheme,
   onSignOut,
+  canShowInstall,
+  canInstallAndroid,
+  onInstallApp,
 }) {
   const [editingName, setEditingName] = useState(false)
   const [nameDraft, setNameDraft] = useState(displayName)
@@ -123,8 +128,24 @@ export function Header({
             </div>
           </div>
 
-          {/* Controles: Tema, Selector Mes/Año y Cerrar Sesión */}
+          {/* Controles: Instalar PWA, Tema, Selector Mes/Año y Cerrar Sesión */}
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+            {canShowInstall && (
+              <button
+                type="button"
+                onClick={onInstallApp}
+                title={canInstallAndroid ? 'Instalar app en Android' : 'Cómo instalar en iOS'}
+                aria-label={canInstallAndroid ? 'Instalar app en Android' : 'Cómo instalar en iOS'}
+                className="surface-card flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-600 transition hover:border-emerald-500/50 hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-emerald-400"
+              >
+                {canInstallAndroid ? (
+                  <Download className="h-4 w-4" />
+                ) : (
+                  <Smartphone className="h-4 w-4" />
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onToggleTheme}
