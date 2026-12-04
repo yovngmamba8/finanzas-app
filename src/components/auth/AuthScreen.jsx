@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -23,6 +23,7 @@ import {
 import {
   evaluatePasswordRules,
   MIN_PASSWORD_LENGTH,
+  translateAuthError,
   validateEmail,
   validateLoginPassword,
   validateRegisterPassword,
@@ -94,8 +95,27 @@ export function AuthScreen({
   const [submitting, setSubmitting] = useState(false)
   const [resending, setResending] = useState(false)
   const [pendingConfirmEmail, setPendingConfirmEmail] = useState('')
+  const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const [errorMsg, setErrorMsg] = useState('')
   const [infoMsg, setInfoMsg] = useState('')
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return undefined
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [cooldownSeconds])
+
+  const applyAuthError = (error, fallback) => {
+    const translated = translateAuthError(error, fallback)
+    if (translated.cooldownSeconds > 0) {
+      setCooldownSeconds(translated.cooldownSeconds)
+      setErrorMsg('')
+    } else {
+      setErrorMsg(translated.message)
+    }
+  }
 
   const emailCheck = useMemo(() => validateEmail(email), [email])
   const passwordRules = useMemo(
@@ -167,12 +187,12 @@ export function AuthScreen({
     if (mode === 'login') {
       const { error } = await onEmailSignIn(email, password)
       if (error) {
-        setErrorMsg('Credenciales inválidas o correo pendiente de confirmación.')
+        applyAuthError(error, 'Credenciales inválidas o correo pendiente de confirmación.')
       }
     } else if (mode === 'register') {
       const { data, error } = await onEmailSignUp(email, password)
       if (error) {
-        setErrorMsg(error.message || 'No se pudo crear la cuenta.')
+        applyAuthError(error, 'No se pudo crear la cuenta.')
       } else if (!data?.session) {
         setPendingConfirmEmail(email.trim().toLowerCase())
         setInfoMsg(
@@ -185,7 +205,7 @@ export function AuthScreen({
     } else if (mode === 'reset') {
       const { error } = await onResetPassword(email)
       if (error) {
-        setErrorMsg(error.message || 'No se pudo enviar el correo de recuperación.')
+        applyAuthError(error, 'No se pudo enviar el correo de recuperación.')
       } else {
         setInfoMsg(
           'Te enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja de entrada y la carpeta de Spam.'
@@ -197,12 +217,12 @@ export function AuthScreen({
   }
 
   const handleResendConfirmation = async () => {
-    if (!pendingConfirmEmail || !onResendConfirmation) return
+    if (!pendingConfirmEmail || !onResendConfirmation || cooldownSeconds > 0) return
     setResending(true)
     setErrorMsg('')
     const { error } = await onResendConfirmation(pendingConfirmEmail)
     if (error) {
-      setErrorMsg(error.message || 'No se pudo reenviar el correo de confirmación.')
+      applyAuthError(error, 'No se pudo reenviar el correo de confirmación.')
     } else {
       setInfoMsg(
         `Correo de confirmación reenviado a ${pendingConfirmEmail}. Revisa también Spam.`
@@ -266,6 +286,19 @@ export function AuthScreen({
           </div>
 
           {/* Mensajes */}
+          {cooldownSeconds > 0 && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-800 dark:text-amber-300"
+            >
+              Por seguridad, solo puedes volver a solicitar esto en{' '}
+              <span className="tabular-nums font-bold">
+                {cooldownSeconds} {cooldownSeconds === 1 ? 'segundo' : 'segundos'}
+              </span>
+              .
+            </div>
+          )}
           {errorMsg && (
             <div
               role="alert"
@@ -284,12 +317,16 @@ export function AuthScreen({
                 <button
                   type="button"
                   onClick={handleResendConfirmation}
-                  disabled={resending}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
+                  disabled={resending || cooldownSeconds > 0}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-2 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
                   <span>
-                    {resending ? 'Reenviando...' : 'Reenviar correo de confirmación'}
+                    {resending
+                      ? 'Reenviando...'
+                      : cooldownSeconds > 0
+                      ? `Reenviar en ${cooldownSeconds}s`
+                      : 'Reenviar correo de confirmación'}
                   </span>
                 </button>
               )}
@@ -531,6 +568,7 @@ export function AuthScreen({
                     disabled={
                       submitting ||
                       googleLoading ||
+                      (mode !== 'login' && cooldownSeconds > 0) ||
                       (mode === 'register' && !isRegisterValid)
                     }
                     className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-500/25 focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-300"

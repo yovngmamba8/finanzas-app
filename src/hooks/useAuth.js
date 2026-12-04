@@ -117,6 +117,26 @@ export function useAuth() {
     return { data, error }
   }, [])
 
+  const updateQuickTemplates = useCallback(async (quickTemplates) => {
+    const { data, error } = await supabase.auth.updateUser({
+      data: { quick_templates: quickTemplates },
+    })
+    if (!error && data?.user) {
+      setSession((prev) => (prev ? { ...prev, user: data.user } : prev))
+    }
+    return { data, error }
+  }, [])
+
+  const updateSalaryConfig = useCallback(async (salaryConfig) => {
+    const { data, error } = await supabase.auth.updateUser({
+      data: { salary_config: salaryConfig },
+    })
+    if (!error && data?.user) {
+      setSession((prev) => (prev ? { ...prev, user: data.user } : prev))
+    }
+    return { data, error }
+  }, [])
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut()
     if (!error) {
@@ -138,6 +158,8 @@ export function useAuth() {
     resetPassword,
     updatePassword,
     updateDisplayName,
+    updateQuickTemplates,
+    updateSalaryConfig,
     signOut,
   }
 }

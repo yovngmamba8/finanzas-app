@@ -98,3 +98,67 @@ export function validateRegisterPassword(password = '', confirmPassword = '') {
 
   return { valid: true, error: '' }
 }
+
+export function translateAuthError(
+  error,
+  fallbackMessage = 'Ocurrió un error. Intenta nuevamente.'
+) {
+  const raw = typeof error === 'string' ? error : error?.message || ''
+  const lower = raw.toLowerCase()
+
+  const cooldownMatch = raw.match(/after\s+(\d+)\s+seconds?/i)
+  if (cooldownMatch) {
+    return {
+      cooldownSeconds: Number(cooldownMatch[1]) || 60,
+      message: '',
+    }
+  }
+
+  if (lower.includes('email rate limit exceeded') || lower.includes('rate limit')) {
+    return {
+      cooldownSeconds: 0,
+      message:
+        'Has hecho demasiadas solicitudes seguidas. Intenta nuevamente en unos minutos.',
+    }
+  }
+
+  if (
+    lower.includes('user already registered') ||
+    lower.includes('already been registered')
+  ) {
+    return {
+      cooldownSeconds: 0,
+      message: 'Este correo ya está registrado. Prueba iniciar sesión o recuperar tu clave.',
+    }
+  }
+
+  if (lower.includes('email not confirmed')) {
+    return {
+      cooldownSeconds: 0,
+      message:
+        'Tu correo aún no está confirmado. Revisa tu bandeja de entrada o la carpeta de Spam.',
+    }
+  }
+
+  if (lower.includes('invalid login credentials')) {
+    return {
+      cooldownSeconds: 0,
+      message: 'Correo o contraseña incorrectos.',
+    }
+  }
+
+  if (
+    lower.includes('same password') ||
+    lower.includes('different from the old password')
+  ) {
+    return {
+      cooldownSeconds: 0,
+      message: 'La nueva contraseña debe ser distinta a la anterior.',
+    }
+  }
+
+  return {
+    cooldownSeconds: 0,
+    message: raw || fallbackMessage,
+  }
+}

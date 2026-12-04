@@ -1,14 +1,20 @@
 import { useMemo, useState } from 'react'
-import { CalendarClock, Info, Loader2, Plus } from 'lucide-react'
+import { CalendarClock, Info, Loader2, Lock, Plus, RotateCcw } from 'lucide-react'
 import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
   TRANSACTION_TYPES,
 } from '../../constants/finance'
 import { resolveChileBusinessDate } from '../../lib/chileBusinessDays'
-import { formatDateToISO } from '../../lib/formatters'
+import { formatDateToISO, isPastDateISO } from '../../lib/formatters'
 
-export function TransactionForm({ onAddTransaction, submitting }) {
+export function TransactionForm({
+  onAddTransaction,
+  submitting,
+  isPastSelectedMonth,
+  onGoToCurrentMonth,
+}) {
+  const todayISO = formatDateToISO(new Date())
   const [type, setType] = useState(TRANSACTION_TYPES.EGRESO)
   const [dateISO, setDateISO] = useState(() => formatDateToISO(new Date()))
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0])
@@ -38,6 +44,13 @@ export function TransactionForm({ onAddTransaction, submitting }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setValidationError('')
+
+    if (isPastSelectedMonth || isPastDateISO(dateISO)) {
+      setValidationError(
+        'No se pueden registrar movimientos en días o meses anteriores.'
+      )
+      return
+    }
 
     const numericAmount = Number(amount)
     if (!description.trim()) {
@@ -78,6 +91,30 @@ export function TransactionForm({ onAddTransaction, submitting }) {
         Nuevo Registro
       </h2>
 
+      {isPastSelectedMonth ? (
+        <div className="mt-4 space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+          <div className="flex items-start gap-2.5">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="font-semibold">Mes anterior en modo solo lectura</p>
+              <p className="mt-1 text-xs leading-relaxed opacity-90">
+                Puedes consultar todos los movimientos y gráficos de meses anteriores, pero no
+                agregar ni modificar registros pasados.
+              </p>
+            </div>
+          </div>
+          {onGoToCurrentMonth && (
+            <button
+              type="button"
+              onClick={onGoToCurrentMonth}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-3.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-emerald-500"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Volver al mes actual</span>
+            </button>
+          )}
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} className="mt-4 space-y-4" noValidate>
         {/* Toggle Tipo de Transacción */}
         <div>
@@ -122,6 +159,7 @@ export function TransactionForm({ onAddTransaction, submitting }) {
             id="tx-date"
             type="date"
             required
+            min={todayISO}
             value={dateISO}
             onChange={(e) => setDateISO(e.target.value)}
             className="surface-input box-border block h-11 w-full min-w-0 max-w-full rounded-xl px-3.5 text-sm font-medium text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none dark:text-slate-100"
@@ -129,12 +167,12 @@ export function TransactionForm({ onAddTransaction, submitting }) {
 
           <div
             className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed ${
-              businessDateInfo.wasAdjusted
+              businessDateInfo.crossesMonth
                 ? 'border-sky-500/30 bg-sky-50 text-sky-900 dark:bg-[#0e2030] dark:text-sky-300'
                 : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-[#1d2b24] dark:bg-[#0d1411] dark:text-slate-400'
             }`}
           >
-            {businessDateInfo.wasAdjusted ? (
+            {businessDateInfo.crossesMonth ? (
               <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-sky-500 dark:text-sky-400" />
             ) : (
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -144,19 +182,21 @@ export function TransactionForm({ onAddTransaction, submitting }) {
                 Contabiliza para el presupuesto de {businessDateInfo.budgetMonthName}{' '}
                 {businessDateInfo.budgetYear}
               </p>
-              {businessDateInfo.wasAdjusted ? (
+              {businessDateInfo.crossesMonth ? (
                 <p className="mt-0.5 opacity-90">
-                  {businessDateInfo.reason}. Se guardará el siguiente día hábil:{' '}
+                  Se guarda con su fecha real{' '}
                   <span className="tabular-nums font-semibold">
                     {businessDateInfo.formattedDate}
-                  </span>
+                  </span>{' '}
+                  (cierre de mes desde el día {businessDateInfo.lastBusinessDay}).
                 </p>
               ) : (
                 <p className="mt-0.5 opacity-80">
-                  Día hábil bancario en Chile:{' '}
+                  Se registrará con fecha{' '}
                   <span className="tabular-nums font-medium">
                     {businessDateInfo.formattedDate}
                   </span>
+                  .
                 </p>
               )}
             </div>
@@ -253,6 +293,7 @@ export function TransactionForm({ onAddTransaction, submitting }) {
           <span>{submitting ? 'Guardando...' : 'Agregar Transacción'}</span>
         </button>
       </form>
+      )}
     </section>
   )
 }

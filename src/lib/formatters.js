@@ -53,3 +53,27 @@ export function normalizeCategory(category) {
   }
   return category.trim()
 }
+
+export function getTodayStart() {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+export function isPastMonth(monthIndex, year) {
+  const now = new Date()
+  if (year < now.getFullYear()) return true
+  if (year === now.getFullYear() && monthIndex < now.getMonth()) return true
+  return false
+}
+
+export function isPastDateDMY(dmyStr) {
+  const parsed = parseDMY(dmyStr)
+  if (!parsed?.date) return false
+  return parsed.date.getTime() < getTodayStart().getTime()
+}
+
+export function isPastDateISO(isoStr) {
+  const local = parseISOToLocalDate(isoStr)
+  if (!local) return false
+  return local.getTime() < getTodayStart().getTime()
+}

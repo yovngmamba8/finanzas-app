@@ -4,8 +4,11 @@ import {
   INCOME_CATEGORIES,
   TRANSACTION_TYPES,
 } from '../constants/finance'
-import { normalizeCategory, parseDMY } from '../lib/formatters'
+import { getBudgetPeriodForDate } from '../lib/chileBusinessDays'
+import { isPastDateDMY, normalizeCategory, parseDMY } from '../lib/formatters'
 import { supabase } from '../lib/supabase'
+
+const CARRYOVER_LABEL = 'Sobrante Mes Anterior'
 
 export function useTransactions(userId, selectedMonth, selectedYear) {
   const [transactions, setTransactions] = useState([])
@@ -47,8 +50,14 @@ export function useTransactions(userId, selectedMonth, selectedYear) {
   )
 
   const addTransaction = useCallback(
-    async ({ date, description, amount, type, category }) => {
+    async ({ date, description, amount, type, category, allowPastDate = false }) => {
       if (!userId) return { error: new Error('Sesión no válida') }
+
+      if (!allowPastDate && isPastDateDMY(date)) {
+        return {
+          error: new Error('No se pueden registrar movimientos en días o meses anteriores.'),
+        }
+      }
 
       setSubmitting(true)
       const normalizedType =
@@ -71,19 +80,108 @@ export function useTransactions(userId, selectedMonth, selectedYear) {
         .select('id, date, description, amount, type, category, created_at, user_id')
         .single()
 
+      let carryover = null
+
       if (!insertError && data) {
-        setTransactions((prev) => [data, ...prev])
+        const addedRows = [data]
+
+        // Si se registra un ingreso de Sueldo, traspasar automáticamente el sobrante positivo del mes anterior
+        if (
+          normalizedType === TRANSACTION_TYPES.INGRESO &&
+          payload.category.toLowerCase() === 'sueldo'
+        ) {
+          const parsedTarget = parseDMY(date)
+          if (parsedTarget?.date) {
+            const targetPeriod = getBudgetPeriodForDate(parsedTarget.date)
+            const prevMonth =
+              targetPeriod.budgetMonthIndex === 0
+                ? 11
+                : targetPeriod.budgetMonthIndex - 1
+            const prevYear =
+              targetPeriod.budgetMonthIndex === 0
+                ? targetPeriod.budgetYear - 1
+                : targetPeriod.budgetYear
+
+            const alreadyHasCarryover = transactions.some((tx) => {
+              if (tx.description !== CARRYOVER_LABEL) return false
+              const p = parseDMY(tx.date)
+              if (!p?.date) return false
+              const per = getBudgetPeriodForDate(p.date)
+              return (
+                per.budgetMonthIndex === targetPeriod.budgetMonthIndex &&
+                per.budgetYear === targetPeriod.budgetYear
+              )
+            })
+
+            if (!alreadyHasCarryover) {
+              let prevIncome = 0
+              let prevExpense = 0
+
+              transactions.forEach((tx) => {
+                const p = parseDMY(tx.date)
+                if (!p?.date) return
+                const per = getBudgetPeriodForDate(p.date)
+                if (
+                  per.budgetMonthIndex === prevMonth &&
+                  per.budgetYear === prevYear
+                ) {
+                  const amt = Number(tx.amount) || 0
+                  if (tx.type === TRANSACTION_TYPES.INGRESO) {
+                    prevIncome += amt
+                  } else {
+                    prevExpense += amt
+                  }
+                }
+              })
+
+              const surplus = Math.round(prevIncome - prevExpense)
+              if (surplus > 0) {
+                const carryoverPayload = {
+                  user_id: userId,
+                  date,
+                  description: CARRYOVER_LABEL,
+                  amount: surplus,
+                  type: TRANSACTION_TYPES.INGRESO,
+                  category: CARRYOVER_LABEL,
+                }
+
+                const { data: carryoverData, error: carryoverErr } =
+                  await supabase
+                    .from('transactions')
+                    .insert(carryoverPayload)
+                    .select(
+                      'id, date, description, amount, type, category, created_at, user_id'
+                    )
+                    .single()
+
+                if (!carryoverErr && carryoverData) {
+                  carryover = carryoverData
+                  addedRows.unshift(carryoverData)
+                }
+              }
+            }
+          }
+        }
+
+        setTransactions((prev) => [...addedRows, ...prev])
       }
       setSubmitting(false)
 
-      return { data, error: insertError }
+      return { data, error: insertError, carryover }
     },
-    [userId]
+    [userId, transactions]
   )
 
   const deleteTransaction = useCallback(
     async (transactionId) => {
       if (!userId) return { error: new Error('Sesión no válida') }
+
+      const target = transactions.find((item) => item.id === transactionId)
+      if (target && isPastDateDMY(target.date)) {
+        return {
+          error: new Error('No se pueden eliminar movimientos de días o meses anteriores.'),
+        }
+      }
 
       setDeletingId(transactionId)
       const { error: deleteError } = await supabase
@@ -99,15 +197,19 @@ export function useTransactions(userId, selectedMonth, selectedYear) {
 
       return { error: deleteError }
     },
-    [userId]
+    [userId, transactions]
   )
 
   const monthlyTransactions = useMemo(() => {
     return activeTransactions
       .filter((tx) => {
         const parsed = parseDMY(tx.date)
-        if (!parsed) return false
-        return parsed.month === selectedMonth && parsed.year === selectedYear
+        if (!parsed?.date) return false
+        const period = getBudgetPeriodForDate(parsed.date)
+        return (
+          period.budgetMonthIndex === selectedMonth &&
+          period.budgetYear === selectedYear
+        )
       })
       .sort((a, b) => {
         const pa = parseDMY(a.date)
