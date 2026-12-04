@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Wallet } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight, Loader2, Repeat, Wallet } from 'lucide-react'
 import { AuthScreen } from './components/auth/AuthScreen'
 import { OnboardingName } from './components/auth/OnboardingName'
 import { ResetPasswordScreen } from './components/auth/ResetPasswordScreen'
+import { AutoExpensesModal } from './components/dashboard/AutoExpensesModal'
 import { FinanceCarousel } from './components/dashboard/FinanceCarousel'
 import { QuickTemplates } from './components/dashboard/QuickTemplates'
 import { SalaryConfigModal } from './components/dashboard/SalaryConfigModal'
@@ -45,6 +46,7 @@ export default function App() {
     updateDisplayName,
     updateQuickTemplates,
     updateSalaryConfig,
+    updateAutoExpenses,
     signOut,
   } = useAuth()
 
@@ -53,7 +55,9 @@ export default function App() {
   const [selectedYear, setSelectedYear] = useState(now.getFullYear())
   const [toast, setToast] = useState(null)
   const [salaryModalOpen, setSalaryModalOpen] = useState(false)
+  const [autoExpensesModalOpen, setAutoExpensesModalOpen] = useState(false)
   const autoSalaryAttemptRef = useRef(null)
+  const autoExpensesAttemptRef = useRef(new Set())
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type })
@@ -155,8 +159,40 @@ export default function App() {
     return res
   }
 
+  const handleDeleteSalaryConfig = async () => {
+    const res = await updateSalaryConfig(null)
+    if (res.error) {
+      showToast(
+        res.error.message || 'No se pudo eliminar el sueldo automático.',
+        'error'
+      )
+    } else {
+      autoSalaryAttemptRef.current = null
+      showToast('Sueldo automático eliminado.')
+    }
+    return res
+  }
+
+  const handleSaveAutoExpenses = async (nextExpenses) => {
+    const res = await updateAutoExpenses(nextExpenses)
+    if (res.error) {
+      showToast(
+        res.error.message || 'No se pudieron guardar los pagos fijos.',
+        'error'
+      )
+    } else {
+      showToast('Pagos fijos actualizados.')
+    }
+    return res
+  }
+
   // Registro automático de sueldo en el día de pago configurado (y traspaso de Sobrante Mes Anterior)
   const salaryConfig = user?.user_metadata?.salary_config ?? null
+  const rawAutoExpenses = user?.user_metadata?.auto_expenses
+  const autoExpenses = useMemo(
+    () => (Array.isArray(rawAutoExpenses) ? rawAutoExpenses : []),
+    [rawAutoExpenses]
+  )
 
   useEffect(() => {
     if (!user?.id || txLoading || !salaryConfig?.enabled) return
@@ -213,6 +249,66 @@ export default function App() {
       }
     })
   }, [user?.id, txLoading, salaryConfig, transactions, addTransaction, showToast])
+
+  // Registro automático mensual de suscripciones / pagos fijos en su día de cobro
+  useEffect(() => {
+    if (!user?.id || txLoading || autoExpenses.length === 0) return
+
+    const today = getTodayStart()
+    const year = today.getFullYear()
+    const month = today.getMonth()
+    const daysInMonth = new Date(year, month + 1, 0).getDate()
+
+    autoExpenses.forEach((item) => {
+      if (!item?.enabled) return
+      const amt = Number(item.amount) || 0
+      if (amt <= 0 || !item.description?.trim()) return
+
+      const payDate = new Date(
+        year,
+        month,
+        Math.min(Number(item.payDay) || 1, daysInMonth)
+      )
+      if (today.getTime() < payDate.getTime()) return
+
+      const payDateDMY = formatDateToDMY(payDate)
+      const runKey = `${user.id}-${item.id}-${payDateDMY}`
+      if (autoExpensesAttemptRef.current.has(runKey)) return
+
+      const payPeriod = getBudgetPeriodForDate(payDate)
+      const descLower = item.description.trim().toLowerCase()
+
+      const alreadyRegistered = transactions.some((tx) => {
+        if (tx.type !== TRANSACTION_TYPES.EGRESO) return false
+        if ((tx.description ?? '').trim().toLowerCase() !== descLower) return false
+        const parsed = parseDMY(tx.date)
+        if (!parsed?.date) return false
+        const per = getBudgetPeriodForDate(parsed.date)
+        return (
+          per.budgetMonthIndex === payPeriod.budgetMonthIndex &&
+          per.budgetYear === payPeriod.budgetYear
+        )
+      })
+
+      autoExpensesAttemptRef.current.add(runKey)
+      if (alreadyRegistered) return
+
+      addTransaction({
+        date: payDateDMY,
+        description: item.description.trim(),
+        amount: amt,
+        type: TRANSACTION_TYPES.EGRESO,
+        category: item.category || 'Servicios',
+        allowPastDate: true,
+      }).then((res) => {
+        if (!res?.error) {
+          showToast(
+            `Pago fijo registrado: ${item.description.trim()} (-${formatCLP(amt)}).`
+          )
+        }
+      })
+    })
+  }, [user?.id, txLoading, autoExpenses, transactions, addTransaction, showToast])
 
   const handleSignOut = async () => {
     const { error } = await signOut()
@@ -306,6 +402,12 @@ export default function App() {
     ? user.user_metadata.quick_templates
     : []
 
+  const activeAutoExpenses = autoExpenses.filter((item) => item.enabled)
+  const activeAutoExpensesTotal = activeAutoExpenses.reduce(
+    (acc, item) => acc + (Number(item.amount) || 0),
+    0
+  )
+
   return (
     <div className="min-h-dvh pb-16">
       <Header
@@ -343,35 +445,82 @@ export default function App() {
           loading={txLoading}
         />
 
-        {/* Tarjeta destacada de Sueldo Automático justo debajo del gráfico de torta */}
-        <button
-          type="button"
-          onClick={() => setSalaryModalOpen(true)}
-          className="surface-card flex w-full items-center justify-between gap-3 rounded-2xl border-emerald-500/30 px-4 py-3.5 text-left transition hover:border-emerald-500/60 hover:bg-emerald-500/5 focus-visible:outline-2 focus-visible:outline-emerald-500"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <Wallet className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                {salaryConfig?.enabled && salaryConfig?.amount > 0
-                  ? `Sueldo automático: ${formatCLP(salaryConfig.amount)}`
-                  : 'Configura tu sueldo automático'}
-              </p>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+        {/* Fila dividida 50/50: Sueldo Automático y Pagos Fijos (indicadores clicables claros) */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setSalaryModalOpen(true)}
+            className="surface-card group flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border-emerald-500/35 p-3.5 text-left shadow-xs transition hover:border-emerald-500/70 hover:bg-emerald-500/5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-emerald-500 sm:px-4"
+          >
+            <div className="flex w-full items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  <Wallet className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Sueldo Auto
+                  </p>
+                  <p className="tabular-nums truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {salaryConfig?.enabled && salaryConfig?.amount > 0
+                      ? formatCLP(salaryConfig.amount)
+                      : 'Sin definir'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-emerald-600/80 transition-transform group-hover:translate-x-0.5 dark:text-emerald-400" />
+            </div>
+
+            <div className="flex w-full items-center justify-between gap-1.5 border-t border-slate-200/70 pt-2 dark:border-[#1d2b24]">
+              <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {salaryConfig?.enabled && salaryConfig?.amount > 0
                   ? salaryConfig.payDayMode === 'last_business_day'
-                    ? 'Se abona el último día hábil de cada mes (+ sobrante mes anterior)'
-                    : `Se abona el día ${salaryConfig.payDay} de cada mes (+ sobrante mes anterior)`
-                  : 'Define cuánto ganas y qué día te pagan para abonarlo automáticamente'}
-              </p>
+                    ? 'Últ. día hábil'
+                    : `Día ${salaryConfig.payDay}`
+                  : 'Automático'}
+              </span>
+              <span className="shrink-0 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {salaryConfig?.enabled ? 'Editar' : 'Configurar'}
+              </span>
             </div>
-          </div>
-          <span className="shrink-0 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-xs">
-            {salaryConfig?.enabled ? 'Editar' : 'Configurar'}
-          </span>
-        </button>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAutoExpensesModalOpen(true)}
+            className="surface-card group flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border-amber-500/35 p-3.5 text-left shadow-xs transition hover:border-amber-500/70 hover:bg-amber-500/5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-emerald-500 sm:px-4"
+          >
+            <div className="flex w-full items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <Repeat className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Pagos Fijos
+                  </p>
+                  <p className="tabular-nums truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {activeAutoExpenses.length > 0
+                      ? `-${formatCLP(activeAutoExpensesTotal)}`
+                      : 'Sin cargos'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-amber-600/80 transition-transform group-hover:translate-x-0.5 dark:text-amber-400" />
+            </div>
+
+            <div className="flex w-full items-center justify-between gap-1.5 border-t border-slate-200/70 pt-2 dark:border-[#1d2b24]">
+              <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {activeAutoExpenses.length > 0
+                  ? `${activeAutoExpenses.length} ${activeAutoExpenses.length === 1 ? 'activo' : 'activos'}`
+                  : 'Suscripciones'}
+              </span>
+              <span className="shrink-0 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                {activeAutoExpenses.length > 0 ? 'Gestionar' : 'Agregar'}
+              </span>
+            </div>
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-5">
@@ -409,7 +558,14 @@ export default function App() {
         open={salaryModalOpen}
         initialConfig={salaryConfig}
         onSave={handleSaveSalaryConfig}
+        onDelete={handleDeleteSalaryConfig}
         onClose={() => setSalaryModalOpen(false)}
+      />
+      <AutoExpensesModal
+        open={autoExpensesModalOpen}
+        expenses={autoExpenses}
+        onSave={handleSaveAutoExpenses}
+        onClose={() => setAutoExpensesModalOpen(false)}
       />
       <InstallGuideModal
         open={pwaInstall.guideModalOpen}

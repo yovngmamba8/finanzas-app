@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { CalendarCheck2, Check, Loader2, Sparkles, Wallet, X } from 'lucide-react'
+import { CalendarCheck2, Check, Loader2, Sparkles, Trash2, Wallet, X } from 'lucide-react'
 import { getLastChileBusinessDayOfMonth } from '../../lib/chileBusinessDays'
 import { formatCLP, formatDateToDMY } from '../../lib/formatters'
 
-export function SalaryConfigModal({ open, initialConfig, onSave, onClose }) {
+export function SalaryConfigModal({ open, initialConfig, onSave, onDelete, onClose }) {
   const [enabled, setEnabled] = useState(Boolean(initialConfig?.enabled))
   const [amount, setAmount] = useState(
     initialConfig?.amount ? String(initialConfig.amount) : ''
@@ -16,9 +16,23 @@ export function SalaryConfigModal({ open, initialConfig, onSave, onClose }) {
     initialConfig?.description || 'Sueldo Mensual'
   )
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
   if (!open) return null
+
+  const hasSavedConfig = Boolean(initialConfig && initialConfig.amount > 0)
+
+  const handleDelete = async () => {
+    if (!onDelete) return
+    setDeleting(true)
+    const res = await onDelete()
+    setDeleting(false)
+    if (!res?.error) {
+      onClose()
+    }
+  }
 
   const now = new Date()
   const previewPayDate =
@@ -248,7 +262,7 @@ export function SalaryConfigModal({ open, initialConfig, onSave, onClose }) {
 
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || deleting}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:opacity-60"
           >
             {saving ? (
@@ -258,6 +272,47 @@ export function SalaryConfigModal({ open, initialConfig, onSave, onClose }) {
             )}
             <span>{saving ? 'Guardando...' : 'Guardar Configuración'}</span>
           </button>
+
+          {hasSavedConfig && onDelete && (
+            <div className="border-t border-slate-200/80 pt-3 dark:border-[#1d2b24]">
+              {confirmDelete ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2">
+                  <span className="text-xs font-medium text-rose-700 dark:text-rose-300">
+                    ¿Eliminar sueldo automático?
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      disabled={deleting}
+                      className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-white/10"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-60"
+                    >
+                      {deleting && <Loader2 className="h-3 w-3 animate-spin" />}
+                      <span>Sí, eliminar</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={saving}
+                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Eliminar sueldo automático</span>
+                </button>
+              )}
+            </div>
+          )}
         </form>
       </div>
     </div>

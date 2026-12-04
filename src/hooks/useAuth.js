@@ -137,6 +137,16 @@ export function useAuth() {
     return { data, error }
   }, [])
 
+  const updateAutoExpenses = useCallback(async (autoExpenses) => {
+    const { data, error } = await supabase.auth.updateUser({
+      data: { auto_expenses: autoExpenses },
+    })
+    if (!error && data?.user) {
+      setSession((prev) => (prev ? { ...prev, user: data.user } : prev))
+    }
+    return { data, error }
+  }, [])
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut()
     if (!error) {
@@ -160,6 +170,7 @@ export function useAuth() {
     updateDisplayName,
     updateQuickTemplates,
     updateSalaryConfig,
+    updateAutoExpenses,
     signOut,
   }
 }
