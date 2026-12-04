@@ -21,6 +21,12 @@ export default defineConfig({
         orientation: 'portrait',
         theme_color: '#090d0b',
         background_color: '#090d0b',
+        related_applications: [
+          {
+            platform: 'webapp',
+            url: 'https://finanzas-app-two-kappa.vercel.app/manifest.webmanifest',
+          },
+        ],
         icons: [
           {
             src: '/pwa-192x192.png',

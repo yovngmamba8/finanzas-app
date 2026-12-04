@@ -1,13 +1,36 @@
 import { useCallback, useEffect, useState } from 'react'
 
 const DISMISS_KEY = 'finanzas-pwa-banner-dismissed'
+const INSTALLED_KEY = 'finanzas-pwa-installed'
 
 function detectStandalone() {
   if (typeof window === 'undefined') return false
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
     window.navigator.standalone === true
   )
+}
+
+function readInstalledFlag() {
+  try {
+    return window.localStorage.getItem(INSTALLED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function writeInstalledFlag(value) {
+  try {
+    if (value) {
+      window.localStorage.setItem(INSTALLED_KEY, 'true')
+    } else {
+      window.localStorage.removeItem(INSTALLED_KEY)
+    }
+  } catch {
+    // Ignorar
+  }
 }
 
 function detectPlatform() {
@@ -37,7 +60,9 @@ export function usePwaInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState(() =>
     typeof window !== 'undefined' ? window.__deferredPwaPrompt ?? null : null
   )
-  const [isInstalled, setIsInstalled] = useState(() => detectStandalone())
+  const [isInstalled, setIsInstalled] = useState(
+    () => detectStandalone() || readInstalledFlag()
+  )
   const [guideModalOpen, setGuideModalOpen] = useState(false)
   const [bannerDismissed, setBannerDismissed] = useState(() => {
     try {
@@ -50,8 +75,33 @@ export function usePwaInstall() {
   const { platform, isIosSafari } = detectPlatform()
 
   useEffect(() => {
+    let active = true
+
+    if (detectStandalone()) {
+      writeInstalledFlag(true)
+    }
+
+    // Consultar al sistema operativo si la PWA ya está instalada (Chrome / Edge en Android y Escritorio)
+    if (typeof navigator !== 'undefined' && 'getInstalledRelatedApps' in navigator) {
+      navigator
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (!active) return
+          if (Array.isArray(apps) && apps.length > 0) {
+            writeInstalledFlag(true)
+            setIsInstalled(true)
+          }
+        })
+        .catch(() => {
+          // Navegador sin soporte completo o contexto no elegible
+        })
+    }
+
     const syncEarlyPrompt = () => {
       if (window.__deferredPwaPrompt) {
+        // Si el navegador ofrece instalar de nuevo, significa que fue desinstalada
+        writeInstalledFlag(false)
+        setIsInstalled(false)
         setDeferredPrompt(window.__deferredPwaPrompt)
       }
     }
@@ -59,19 +109,25 @@ export function usePwaInstall() {
     const handleBeforeInstall = (event) => {
       event.preventDefault()
       window.__deferredPwaPrompt = event
+      writeInstalledFlag(false)
+      setIsInstalled(false)
       setDeferredPrompt(event)
     }
 
     const handleInstalled = () => {
       window.__deferredPwaPrompt = null
       setDeferredPrompt(null)
+      writeInstalledFlag(true)
       setIsInstalled(true)
       setGuideModalOpen(false)
     }
 
     const mq = window.matchMedia('(display-mode: standalone)')
     const handleDisplayMode = (e) => {
-      if (e.matches) setIsInstalled(true)
+      if (e.matches) {
+        writeInstalledFlag(true)
+        setIsInstalled(true)
+      }
     }
 
     syncEarlyPrompt()
@@ -81,6 +137,7 @@ export function usePwaInstall() {
     mq.addEventListener('change', handleDisplayMode)
 
     return () => {
+      active = false
       window.removeEventListener('pwa-prompt-ready', syncEarlyPrompt)
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
       window.removeEventListener('appinstalled', handleInstalled)
@@ -100,6 +157,8 @@ export function usePwaInstall() {
       if (outcome === 'accepted') {
         window.__deferredPwaPrompt = null
         setDeferredPrompt(null)
+        writeInstalledFlag(true)
+        setIsInstalled(true)
         return { outcome: 'accepted' }
       }
       return { outcome: 'dismissed' }
